@@ -1,0 +1,741 @@
+   <!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <!-- Viewport adaptable para visualización perfecta en celulares (especialmente al abrir desde WhatsApp) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Te debía unas palabras</title>
+
+    <!-- Fuente tipográfica Inter desde Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS vía CDN -->
+ <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Configuración de Tailwind para usar Inter como fuente principal -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Librería Tone.js para generar música ambiental suave sin depender de archivos de audio externos -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen overflow-x-hidden selection:bg-sky-300/20 selection:text-sky-100 relative flex flex-col justify-between">
+
+    <!-- Lienzo (Canvas) de fondo para partículas azules flotantes -->
+    <canvas id="ambientCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
+
+    <!-- Resplandor ambiental azul nocturno en el fondo -->
+    <div class="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-[90vw] max-w-2xl h-72 bg-sky-500/15 blur-3xl rounded-full"></div>
+        <div class="absolute -bottom-24 right-0 w-[75vw] max-w-xl h-80 bg-blue-600/15 blur-3xl rounded-full"></div>
+        <div class="absolute top-1/2 -left-24 w-[60vw] max-w-md h-64 bg-indigo-500/10 blur-3xl rounded-full"></div>
+    </div>
+
+    <!-- Barra superior: Indicador de progreso y botón de sonido ambiental -->
+    <header class="relative z-20 w-full max-w-xl mx-auto px-5 pt-6 pb-2 flex items-center justify-between">
+        <!-- Indicador de pasos (oculto en la portada) -->
+        <div id="progressContainer" class="flex items-center gap-2 opacity-0 transition-opacity duration-500 pointer-events-none">
+            <span data-dot="1" class="h-1.5 w-6 rounded-full bg-sky-300/90 transition-all duration-500"></span>
+            <span data-dot="2" class="h-1.5 w-2 rounded-full bg-slate-700 transition-all duration-500"></span>
+            <span data-dot="3" class="h-1.5 w-2 rounded-full bg-slate-700 transition-all duration-500"></span>
+            <span data-dot="4" class="h-1.5 w-2 rounded-full bg-slate-700 transition-all duration-500"></span>
+        </div>
+
+        <!-- Botón de audio ambiental suave -->
+        <button id="audioToggleBtn" type="button" aria-label="Activar o desactivar sonido ambiental" class="ml-auto flex items-center gap-2 px-3.5 py-2 rounded-full bg-slate-900/75 border border-slate-800 hover:border-sky-300/40 hover:bg-slate-800/80 text-xs text-slate-300 transition-all duration-300 backdrop-blur-md">
+            <!-- Ícono de volumen apagado por defecto -->
+            <svg id="iconMuted" class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75L19.5 12m0 0l2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6l4.72-4.72a.75.75 0 011.28.531V19.94a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.506-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.395C2.806 8.757 3.63 8.25 4.51 8.25H6.75z" />
+            </svg>
+            <!-- Ícono de volumen encendido -->
+            <svg id="iconPlaying" class="w-4 h-4 text-sky-300 hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+            </svg>
+            <span id="audioLabel">Sonido</span>
+        </button>
+    </header>
+
+    <!-- Contenido principal centrado -->
+    <main id="touchStage" class="relative z-10 flex-1 flex items-center justify-center w-full max-w-xl mx-auto px-5 py-6">
+
+        <!-- PASO 0: PORTADA INICIAL -->
+        <section data-step="0" class="w-full text-center transition-all duration-700 ease-out opacity-100 translate-y-0">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-900/80 border border-sky-400/25 text-xs tracking-widest uppercase text-sky-200/90 mb-8 backdrop-blur-sm">
+                <span class="w-1.5 h-1.5 rounded-full bg-sky-300 animate-pulse"></span>
+                <span>Para ti, mi <span class="js-her-name">Nataly</span></span>
+            </div>
+
+            <h1 class="text-3xl sm:text-4xl font-light tracking-tight text-slate-50 leading-tight mb-5">
+                Te debía unas palabras.
+            </h1>
+
+            <p class="text-slate-300/90 text-base sm:text-lg font-light leading-relaxed max-w-md mx-auto mb-10">
+                No quiero presionarte, solo quería decirte algo...
+            </p>
+
+            <div class="flex flex-col items-center gap-4">
+                <button id="startBtn" type="button" class="group relative inline-flex items-center justify-center gap-3 px-8 py-4 rounded-2xl bg-sky-200 text-slate-950 font-medium text-sm sm:text-base shadow-lg shadow-sky-900/30 hover:bg-sky-100 active:scale-[0.98] transition-all duration-300">
+                    <span>Abrir carta</span>
+                    <svg class="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                    </svg>
+                </button>
+                <p class="text-xs text-slate-500">Tómate tu tiempo para leerlo</p>
+            </div>
+        </section>
+
+        <!-- PASO 1: RECONOCIMIENTO SIN EXCUSAS -->
+        <section data-step="1" class="hidden w-full transition-all duration-700 ease-out opacity-0 translate-y-4">
+            <div class="bg-slate-900/65 border border-slate-800/90 backdrop-blur-md rounded-3xl p-7 sm:p-10 shadow-2xl shadow-black/50">
+                <h2 class="text-2xl sm:text-3xl font-light text-slate-50 leading-snug mb-6">
+                    La forma en que terminé las cosas no estuvo bien.
+                </h2>
+                <div class="space-y-4 text-slate-300 font-light leading-relaxed text-base sm:text-[17px]">
+                    <p>
+                        He estado dándole muchas vueltas a todo lo que pasó entre nosotros y a la manera en la que actué contigo. No estoy buscando pretextos ni tratando de justificar lo que hice. <span class="text-sky-200 font-normal [text-shadow:0_0_12px_rgba(125,211,252,0.5)] border-b border-sky-300/35 pb-[1px]">Nunca</span> debí manejar las cosas así, y aunque <span class="text-sky-200 font-normal [text-shadow:0_0_12px_rgba(125,211,252,0.5)] border-b border-sky-300/35 pb-[1px]">dejé</span> pasar tiempo antes de decírtelo, sé perfectamente que la regué y que esa responsabilidad es completamente mía.
+                    </p>
+                    <p class="text-slate-300/90">
+                        Cuando las cosas importan, uno tiene que saber hablarlas con cuidado, con honestidad y pensando en cómo se siente la otra persona. Yo no supe hacerlo así en ese momento, y <span class="text-sky-200 font-normal [text-shadow:0_0_12px_rgba(125,211,252,0.5)] border-b border-sky-300/35 pb-[1px]">de</span> verdad me duele haber cerrado algo tan bonito de la peor forma posible.
+                    </p>
+                    <p class="text-slate-400">
+                        Me pongo a <span class="text-sky-200 font-normal [text-shadow:0_0_12px_rgba(125,211,252,0.5)] border-b border-sky-300/35 pb-[1px]">pensar</span> en todo y sé que merecías mucho más de mi parte. Hoy solo quería aceptarlo y decírtelo tal cual.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- PASO 2: LA DISCULPA POR HACERLA LLORAR -->
+        <section data-step="2" class="hidden w-full transition-all duration-700 ease-out opacity-0 translate-y-4">
+            <div class="bg-slate-900/65 border border-slate-800/90 backdrop-blur-md rounded-3xl p-7 sm:p-10 shadow-2xl shadow-black/50">
+                <h2 class="text-2xl sm:text-3xl font-light text-slate-50 leading-snug mb-6">
+                    Perdóname de verdad por haberte hecho llorar.
+                </h2>
+                <div class="space-y-4 text-slate-300 font-light leading-relaxed text-base sm:text-[17px]">
+                    <p>
+                        Si hay algo que me pesa todos los días y de lo que me arrepiento completamente, es saber que <span class="text-sky-200 font-normal [text-shadow:0_0_12px_rgba(125,211,252,0.5)] border-b border-sky-300/35 pb-[1px]">en</span> ese momento, por mis decisiones y por la forma en que dije las cosas, te lastimé y te hice llorar.
+                    </p>
+                    <p class="text-slate-300/90">
+                        Me duele muchísimo haberte hecho pasar un mal rato a <span class="text-sky-200 font-normal [text-shadow:0_0_12px_rgba(125,211,252,0.5)] border-b border-sky-300/35 pb-[1px]">ti</span>, después de todo lo bonito que compartimos. Nunca debí ser el motivo de tus lágrimas ni hacerte sentir mal por mi culpa.
+                    </p>
+                    <p class="text-slate-400">
+                        Lo siento muchísimo, <span class="js-her-name text-sky-200 font-normal [text-shadow:0_0_12px_rgba(125,211,252,0.5)] border-b border-sky-300/35 pb-[1px]">Nataly</span>. Ojalá pudiera regresar el tiempo para hacer las cosas bien contigo, pero como no se puede, lo mínimo que mereces es escuchar de mí cuánto lamento haber sido tan descuidado con lo que sentías.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- PASO 3: LO QUE EXTRAÑA (PRESENCIAL, LUGAR SEGURO Y RECUERDOS) -->
+        <section data-step="3" class="hidden w-full transition-all duration-700 ease-out opacity-0 translate-y-4">
+            <div class="bg-slate-900/65 border border-slate-800/90 backdrop-blur-md rounded-3xl p-7 sm:p-10 shadow-2xl shadow-black/50">
+                <h2 class="text-2xl sm:text-3xl font-light text-slate-50 leading-snug mb-4">
+                    Aún extraño hablar contigo.
+                </h2>
+                <p class="text-slate-300 font-light leading-relaxed text-base mb-6">
+                    <span class="text-sky-200 font-normal [text-shadow:0_0_12px_rgba(125,211,252,0.5)] border-b border-sky-300/35 pb-[1px]">Eres</span> alguien con quien era demasiado fácil coincidir, y aunque ha pasado el tiempo, sigues en <span class="text-sky-200 font-normal [text-shadow:0_0_12px_rgba(125,211,252,0.5)] border-b border-sky-300/35 pb-[1px]">mi</span> mente mucho más de lo que imaginas. Contigo sentía una paz distinta, como ese <span class="text-sky-200 font-normal [text-shadow:0_0_12px_rgba(125,211,252,0.5)] border-b border-sky-300/35 pb-[1px]">lugar</span> al que siempre dan ganas de volver, y de algo estoy <span class="text-sky-200 font-normal [text-shadow:0_0_12px_rgba(125,211,252,0.5)] border-b border-sky-300/35 pb-[1px]">seguro</span>: extraño demasiado lo que teníamos. Toca cada recuerdo si quieres leer un poco más:
+                </p>
+
+                <!-- Tarjetas interactivas que revelan frases honestas al tocarlas -->
+                <div class="space-y-3">
+                    <button type="button" data-memory-btn class="w-full text-left p-4 rounded-2xl bg-slate-950/60 border border-slate-800 hover:border-sky-300/40 transition-all duration-300">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-medium text-sky-200">Mi lugar seguro</span>
+                            <span class="memory-indicator text-xs text-slate-400">Tocar</span>
+                        </div>
+                        <p class="memory-text hidden mt-2.5 text-sm font-light text-slate-300 leading-relaxed">
+                            Tú me hacías sentir en un lugar seguro. Contigo no tenía que fingir nada ni andar con cuidado, me daba mucha paz poder ser yo mismo y sentir que simplemente encajábamos.
+                        </p>
+                    </button>
+
+                    <button type="button" data-memory-btn class="w-full text-left p-4 rounded-2xl bg-slate-950/60 border border-slate-800 hover:border-sky-300/40 transition-all duration-300">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-medium text-sky-200">Estar contigo en persona</span>
+                            <span class="memory-indicator text-xs text-slate-400">Tocar</span>
+                        </div>
+                        <p class="memory-text hidden mt-2.5 text-sm font-light text-slate-300 leading-relaxed">
+                            No extraño nada más ver tus mensajes en el celular, extraño verte frente a frente, platicar en persona, reírnos de cualquier tontería y sentir tu presencia cerquita sin que el tiempo importara.
+                        </p>
+                    </button>
+
+                    <button type="button" data-memory-btn class="w-full text-left p-4 rounded-2xl bg-slate-950/60 border border-slate-800 hover:border-sky-300/40 transition-all duration-300">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-medium text-sky-200">Estar contigo en persona</span>
+                            <span class="memory-indicator text-xs text-slate-400">Tocar</span>
+                        </div>
+                        <p class="memory-text hidden mt-2.5 text-sm font-light text-slate-300 leading-relaxed">
+                            No extraño nada más ver tus mensajes en el celular; extraño verte frente a frente, platicar en persona, reírnos de cualquier tontería y sentir tu presencia cerquita sin que el tiempo importara.
+                        </p>
+                    </button>
+
+                    <button type="button" data-memory-btn class="w-full text-left p-4 rounded-2xl bg-slate-950/60 border border-slate-800 hover:border-sky-300/40 transition-all duration-300">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-medium text-sky-200">Tu forma de ser</span>
+                            <span class="memory-indicator text-xs text-slate-400">Tocar</span>
+                        </div>
+                        <p class="memory-text hidden mt-2.5 text-sm font-light text-slate-300 leading-relaxed">
+                            Extraño tu forma de ser, tu risa y esa manera tan tuya de hacer que cualquier momento normal se sintiera especial. Con muy poco lograbas alegrarme el día entero.
+                        </p>
+                    </button>
+
+                    <button type="button" data-memory-btn class="w-full text-left p-4 rounded-2xl bg-slate-950/60 border border-slate-800 hover:border-sky-300/40 transition-all duration-300">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-medium text-sky-200">Nuestras pláticas</span>
+                            <span class="memory-indicator text-xs text-slate-400">Tocar</span>
+                        </div>
+                        <p class="memory-text hidden mt-2.5 text-sm font-light text-slate-300 leading-relaxed">
+                            Extraño cómo cualquier tema del día se convertía en una plática larguísima contigo, y cómo ver tu nombre en la pantalla siempre lograba cambiarme el ánimo para bien.
+                        </p>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- PASO 4: CIERRE SIN PRESIÓN Y REVELACIÓN DEL MENSAJE OCULTO -->
+        <section data-step="4" class="hidden w-full transition-all duration-700 ease-out opacity-0 translate-y-4">
+            <div class="bg-slate-900/65 border border-slate-800/90 backdrop-blur-md rounded-3xl p-7 sm:p-10 shadow-2xl shadow-black/50 text-center">
+                <h2 class="text-2xl sm:text-3xl font-light text-slate-50 leading-snug mb-6">
+                    Hice esto para ti.
+                </h2>
+                <div class="space-y-4 text-slate-300 font-light leading-relaxed text-base sm:text-[17px] text-left sm:text-center mb-6">
+                    <p>
+                        Hice esto para ti, sé que no es mucho, pero quería demostrarte con un poco de mi tiempo <span class="text-sky-200 font-normal [text-shadow:0_0_12px_rgba(125,211,252,0.5)] border-b border-sky-300/35 pb-[1px]">y</span> con total honestidad que de verdad me importas y que no quería dejar las cosas así nada más. Sentía que merecías algo pensado únicamente para ti, donde pudiera pedirte perdón como se debe. <span class="text-sky-200 font-normal [text-shadow:0_0_12px_rgba(125,211,252,0.5)] border-b border-sky-300/35 pb-[1px]">Ojalá</span> algún día <span class="text-sky-200 font-normal [text-shadow:0_0_12px_rgba(125,211,252,0.5)] border-b border-sky-300/35 pb-[1px]">podamos</span> coincidir de nuevo sin lastimarnos.
+                    </p>
+                    <p class="text-slate-400">
+                        Si algún día te nace <span class="text-sky-200 font-normal [text-shadow:0_0_12px_rgba(125,211,252,0.5)] border-b border-sky-300/35 pb-[1px]">volver</span> <span class="text-sky-200 font-normal [text-shadow:0_0_12px_rgba(125,211,252,0.5)] border-b border-sky-300/35 pb-[1px]">a</span> <span class="text-sky-200 font-normal [text-shadow:0_0_12px_rgba(125,211,252,0.5)] border-b border-sky-300/35 pb-[1px]">platicar</span> de lo que sea, aquí voy a estar. Y si prefieres quedarte solo con estas palabras, lo respeto por completo y te deseo siempre lo mejor.
+                    </p>
+                </div>
+
+                <!-- Botón discreto para conectar palabra por palabra el mensaje oculto -->
+                <div class="mb-7">
+                    <button id="revealSecretBtn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-sky-400/10 border border-sky-300/25 text-xs text-sky-200/90 hover:bg-sky-400/20 hover:border-sky-300/45 transition-all duration-300">
+                        <span class="w-1.5 h-1.5 rounded-full bg-sky-300 animate-pulse"></span>
+                        <span id="revealSecretLabel">¿Notaste las palabras iluminadas?</span>
+                    </button>
+
+                    <div id="secretMessageBox" class="hidden mt-4 p-5 rounded-2xl bg-slate-950/75 border border-sky-300/25 shadow-inner shadow-sky-950/40">
+                        <p class="text-[11px] uppercase tracking-widest text-sky-300/70 mb-2">Mensaje oculto conectado</p>
+                        <p id="secretWordsContainer" class="text-sm sm:text-base font-light text-sky-100 leading-relaxed flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1"></p>
+                    </div>
+                </div>
+
+                <!-- Firma con tu nombre -->
+                <p class="text-sm italic text-sky-200/90 mb-8">&mdash; <span id="senderName">Angel Martinez</span></p>
+
+                <!-- Botones de acción opcionales -->
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+                    <button id="whatsappBtn" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-2xl bg-sky-200 text-slate-950 font-medium text-sm hover:bg-sky-100 active:scale-[0.98] transition-all duration-300">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z" />
+                        </svg>
+                        <span>Hablemos cuando quieras</span>
+                    </button>
+
+                    <button id="restartBtn" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-slate-800/80 border border-slate-700/80 text-slate-200 text-sm hover:bg-slate-800 active:scale-[0.98] transition-all duration-300">
+                        <span>Volver a leer</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Navegación inferior entre páginas (visible a partir del paso 1) -->
+    <footer id="navFooter" class="relative z-20 w-full max-w-xl mx-auto px-5 pb-8 pt-2 flex items-center justify-between opacity-0 pointer-events-none transition-opacity duration-500">
+        <button id="prevBtn" type="button" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-slate-900/75 border border-slate-800 text-slate-300 text-sm hover:bg-slate-800 hover:text-white active:scale-[0.98] transition-all duration-200 backdrop-blur-md">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+            </svg>
+            <span>Atrás</span>
+        </button>
+
+        <span id="stepCounter" class="text-xs text-slate-500 tracking-widest">1 / 4</span>
+
+        <button id="nextBtn" type="button" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-sky-200 text-slate-950 font-medium text-sm hover:bg-sky-100 active:scale-[0.98] transition-all duration-200">
+            <span>Siguiente</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+            </svg>
+        </button>
+    </footer>
+
+    <!-- Modal personalizado (en lugar de alert) para vista previa del botón de WhatsApp -->
+    <div id="customModal" class="fixed inset-0 z-50 hidden items-center justify-center px-5 bg-slate-950/80 backdrop-blur-sm">
+        <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl text-center">
+            <div class="w-10 h-10 rounded-2xl bg-sky-300/10 border border-sky-300/20 flex items-center justify-center mx-auto mb-4 text-sky-300">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+                </svg>
+            </div>
+            <h3 class="text-lg font-medium text-slate-100 mb-2">Vista previa del enlace</h3>
+            <p id="modalMessage" class="text-sm font-light text-slate-400 leading-relaxed mb-6">
+                Cuando pongas tu número en la configuración del código, este botón abrirá directamente tu chat de WhatsApp con un mensaje listo para ella.
+            </p>
+            <button id="closeModalBtn" type="button" class="w-full py-3 rounded-2xl bg-sky-200 text-slate-950 font-medium text-sm hover:bg-sky-100 transition-colors">
+                Entendido
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * =====================================================================
+         * CONFIGURACIÓN PERSONALIZABLE
+         * Cambia estos valores con los datos reales antes de subir la página.
+         * =====================================================================
+         */
+        const CONFIG = {
+            // Nombre de ella
+            herName: "Nataly",
+            // Tu nombre para el final de la carta
+            senderName: "Angel Martinez",
+            // Tu número de WhatsApp con código de país (52 para México)
+            whatsappNumber: "528711191781",
+            // Mensaje sugerido si ella decide tocar el botón de escribirte
+            whatsappPrefill: "Hola Angel, ya leí tu carta"
+        };
+
+        /**
+         * Palabras que se conectan en orden a lo largo de la carta para formar el mensaje oculto
+         */
+        const SECRET_MESSAGE_WORDS = [
+            "Nunca", "dejé", "de", "pensar",
+            "en", "ti,", "Nataly.",
+            "Eres", "mi", "lugar", "seguro",
+            "y", "ojalá", "podamos", "volver", "a", "platicar."
+        ];
+        let secretTimers = [];
+
+        /**
+         * Estado global de la experiencia interactiva
+         */
+        let currentStep = 0;
+        const totalSteps = 4;
+        let isAudioPlaying = false;
+        let ambientLoop = null;
+        let ambientSynth = null;
+
+        // Variables para detectar gestos de deslizamiento (swipe) en celular
+        let touchStartX = 0;
+        let touchEndX = 0;
+
+        /**
+         * Aplica los textos personalizados definidos en CONFIG al DOM
+         */
+        function applyPersonalization() {
+            try {
+                const nameElements = document.querySelectorAll('.js-her-name');
+                nameElements.forEach((el, index) => {
+                    // En el paso 2, si el nombre sigue siendo "ti", mostramos "de verdad"
+                    if (index === 1 && CONFIG.herName.toLowerCase() === "ti") {
+                        el.textContent = "de verdad";
+                    } else {
+                        el.textContent = CONFIG.herName;
+                    }
+                });
+
+                const senderEl = document.getElementById('senderName');
+                if (senderEl && CONFIG.senderName) {
+                    senderEl.textContent = CONFIG.senderName;
+                }
+            } catch (error) {
+                console.error("Error aplicando personalización:", error);
+            }
+        }
+
+        /**
+         * Cambia suavemente entre secciones (pasos de la carta)
+         * @param {number} targetStep - Índice de la sección destino (0 a 4)
+         */
+        function goToStep(targetStep) {
+            if (targetStep < 0 || targetStep > totalSteps || targetStep === currentStep) return;
+
+            const currentEl = document.querySelector(`section[data-step="${currentStep}"]`);
+            const nextEl = document.querySelector(`section[data-step="${targetStep}"]`);
+
+            if (!currentEl || !nextEl) return;
+
+            // Animación de salida de la sección actual
+            currentEl.classList.remove('opacity-100', 'translate-y-0');
+            currentEl.classList.add('opacity-0', '-translate-y-3');
+
+            setTimeout(() => {
+                currentEl.classList.add('hidden');
+                currentEl.classList.remove('-translate-y-3');
+                currentEl.classList.add('translate-y-4');
+
+                // Preparar y mostrar la siguiente sección
+                nextEl.classList.remove('hidden');
+                // Forzar reflow para disparar la transición CSS correctamente
+                void nextEl.offsetWidth;
+
+                nextEl.classList.remove('opacity-0', 'translate-y-4');
+                nextEl.classList.add('opacity-100', 'translate-y-0');
+
+                currentStep = targetStep;
+                updateNavigationUI();
+            }, 350);
+        }
+
+        /**
+         * Actualiza los indicadores de progreso, el contador y los botones de navegación
+         */
+        function updateNavigationUI() {
+            const progressContainer = document.getElementById('progressContainer');
+            const navFooter = document.getElementById('navFooter');
+            const nextBtn = document.getElementById('nextBtn');
+            const stepCounter = document.getElementById('stepCounter');
+            const dots = document.querySelectorAll('[data-dot]');
+
+            if (currentStep === 0) {
+                progressContainer.classList.add('opacity-0', 'pointer-events-none');
+                navFooter.classList.add('opacity-0', 'pointer-events-none');
+            } else {
+                progressContainer.classList.remove('opacity-0', 'pointer-events-none');
+                navFooter.classList.remove('opacity-0', 'pointer-events-none');
+
+                // Actualizar puntos de progreso
+                dots.forEach(dot => {
+                    const dotStep = parseInt(dot.getAttribute('data-dot'), 10);
+                    if (dotStep === currentStep) {
+                        dot.classList.remove('w-2', 'bg-slate-700');
+                        dot.classList.add('w-6', 'bg-sky-300/90');
+                    } else if (dotStep < currentStep) {
+                        dot.classList.remove('w-6', 'bg-slate-700');
+                        dot.classList.add('w-2', 'bg-sky-300/40');
+                    } else {
+                        dot.classList.remove('w-6', 'bg-sky-300/90', 'bg-sky-300/40');
+                        dot.classList.add('w-2', 'bg-slate-700');
+                    }
+                });
+
+                stepCounter.textContent = `${currentStep} / ${totalSteps}`;
+
+                // Ocultar botón "Siguiente" en la última pantalla
+                if (currentStep === totalSteps) {
+                    nextBtn.classList.add('opacity-0', 'pointer-events-none');
+                } else {
+                    nextBtn.classList.remove('opacity-0', 'pointer-events-none');
+                }
+            }
+        }
+
+        /**
+         * Inicializa y alterna una melodía ambiental suave generada con Tone.js
+         * (Sin depender de URLs externas que puedan fallar)
+         */
+        async function toggleAmbientAudio() {
+            try {
+                if (typeof Tone === 'undefined') return;
+
+                const iconMuted = document.getElementById('iconMuted');
+                const iconPlaying = document.getElementById('iconPlaying');
+                const audioLabel = document.getElementById('audioLabel');
+
+                if (!isAudioPlaying) {
+                    await Tone.start();
+
+                    if (!ambientSynth) {
+                        // Reverb cálido y sintetizador suave estilo piano eléctrico nocturno
+                        const reverb = new Tone.Reverb({ decay: 6, wet: 0.65 }).toDestination();
+                        ambientSynth = new Tone.PolySynth(Tone.Synth, {
+                            oscillator: { type: "sine" },
+                            envelope: {
+                                attack: 1.2,
+                                decay: 1.5,
+                                sustain: 0.4,
+                                release: 3.5
+                            }
+                        }).connect(reverb);
+                        ambientSynth.volume.value = -16;
+
+                        // Progresión melancólica y cálida en Do mayor / La menor
+                        const chords = [
+                            ["C4", "E4", "B4"],
+                            ["A3", "E4", "G4"],
+                            ["F3", "C4", "A4"],
+                            ["G3", "D4", "B4"]
+                        ];
+                        let chordIndex = 0;
+
+                        ambientLoop = new Tone.Loop((time) => {
+                            ambientSynth.triggerAttackRelease(chords[chordIndex], "2n", time);
+                            chordIndex = (chordIndex + 1) % chords.length;
+                        }, "1m");
+                    }
+
+                    Tone.Transport.bpm.value = 54;
+                    ambientLoop.start(0);
+                    Tone.Transport.start();
+
+                    isAudioPlaying = true;
+                    iconMuted.classList.add('hidden');
+                    iconPlaying.classList.remove('hidden');
+                    audioLabel.textContent = "Pausar";
+                } else {
+                    Tone.Transport.pause();
+                    isAudioPlaying = false;
+                    iconMuted.classList.remove('hidden');
+                    iconPlaying.classList.add('hidden');
+                    audioLabel.textContent = "Sonido";
+                }
+            } catch (error) {
+                console.warn("No se pudo iniciar el audio ambiental:", error);
+            }
+        }
+
+        /**
+         * Muestra el modal personalizado en lugar de usar alert()
+         * @param {string} message - Texto a mostrar
+         */
+        function showModal(message) {
+            const modal = document.getElementById('customModal');
+            const modalMsg = document.getElementById('modalMessage');
+            if (modal && modalMsg) {
+                modalMsg.textContent = message;
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        }
+
+        /**
+         * Oculta el modal personalizado
+         */
+        function closeModal() {
+            const modal = document.getElementById('customModal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        /**
+         * Maneja el clic en el botón final de WhatsApp
+         */
+        function handleWhatsAppAction() {
+            const cleanNumber = CONFIG.whatsappNumber.replace(/\D/g, '');
+            if (!cleanNumber) {
+                showModal("Esta es la vista previa. Cuando pongas tu número en CONFIG.whatsappNumber dentro del código, este botón abrirá tu WhatsApp directo con el mensaje: \"" + CONFIG.whatsappPrefill + "\"");
+                return;
+            }
+            const url = `https://wa.me/${cleanNumber}?text=${encodeURIComponent(CONFIG.whatsappPrefill)}`;
+            window.open(url, '_blank', 'noopener,noreferrer');
+        }
+
+        /**
+         * Muestra u oculta el mensaje secreto conectando cada palabra iluminada una por una
+         */
+        function toggleSecretMessage() {
+            const box = document.getElementById('secretMessageBox');
+            const container = document.getElementById('secretWordsContainer');
+            const label = document.getElementById('revealSecretLabel');
+            if (!box || !container || !label) return;
+
+            // Limpiar temporizadores previos si se toca varias veces
+            secretTimers.forEach(t => clearTimeout(t));
+            secretTimers = [];
+
+            const isHidden = box.classList.contains('hidden');
+            if (isHidden) {
+                container.innerHTML = '';
+                box.classList.remove('hidden');
+                label.textContent = "Ocultar mensaje conectado";
+
+                SECRET_MESSAGE_WORDS.forEach((word, index) => {
+                    const span = document.createElement('span');
+                    span.textContent = word;
+                    span.className = "opacity-0 translate-y-1 transition-all duration-500 text-sky-200 [text-shadow:0_0_10px_rgba(125,211,252,0.5)]";
+                    container.appendChild(span);
+
+                    const timer = setTimeout(() => {
+                        span.classList.remove('opacity-0', 'translate-y-1');
+                        span.classList.add('opacity-100', 'translate-y-0');
+                    }, index * 170);
+                    secretTimers.push(timer);
+                });
+            } else {
+                box.classList.add('hidden');
+                label.textContent = "¿Notaste las palabras iluminadas?";
+            }
+        }
+
+        /**
+         * =====================================================================
+         * ANIMACIÓN DE FONDO EN CANVAS RESPONSIVO (Luces cálidas flotantes)
+         * =====================================================================
+         */
+        function initAmbientCanvas() {
+            const canvas = document.getElementById('ambientCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            let particles = [];
+            let width = 0;
+            let height = 0;
+
+            /**
+             * Ajusta el tamaño del canvas al viewport y regenera partículas si es necesario
+             */
+            function resizeCanvas() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                canvas.width = width;
+                canvas.height = height;
+
+                // Ajustar cantidad de partículas según tamaño de pantalla
+                const count = width < 640 ? 22 : 38;
+                particles = Array.from({ length: count }, () => createParticle(true));
+            }
+
+            /**
+             * Crea una partícula luminosa suave
+             * @param {boolean} randomY - Si inicia en cualquier altura o desde abajo
+             */
+            function createParticle(randomY) {
+                return {
+                    x: Math.random() * width,
+                    y: randomY ? Math.random() * height : height + 10,
+                    radius: Math.random() * 1.8 + 0.6,
+                    speedY: -(Math.random() * 0.25 + 0.08),
+                    speedX: (Math.random() - 0.5) * 0.15,
+                    alpha: Math.random() * 0.45 + 0.12,
+                    warmth: Math.random() > 0.35 ? '125, 211, 252' : '147, 197, 253' // azul cielo y azul suave
+                };
+            }
+
+            /**
+             * Bucle principal de animación
+             */
+            function animate() {
+                ctx.clearRect(0, 0, width, height);
+
+                for (let i = 0; i < particles.length; i++) {
+                    const p = particles[i];
+                    p.x += p.speedX;
+                    p.y += p.speedY;
+
+                    // Si sale por arriba o lados, reaparece suavemente abajo
+                    if (p.y < -10 || p.x < -10 || p.x > width + 10) {
+                        particles[i] = createParticle(false);
+                    }
+
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(${p.warmth}, ${p.alpha})`;
+                    ctx.fill();
+                }
+
+                requestAnimationFrame(animate);
+            }
+
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+            animate();
+        }
+
+        /**
+         * Configura todos los eventos de botones, teclado y gestos táctiles (swipe)
+         */
+        function bindEvents() {
+            // Botón de portada
+            const startBtn = document.getElementById('startBtn');
+            if (startBtn) {
+                startBtn.addEventListener('click', () => goToStep(1));
+            }
+
+            // Botones Atrás / Siguiente
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+            if (prevBtn) prevBtn.addEventListener('click', () => goToStep(currentStep - 1));
+            if (nextBtn) nextBtn.addEventListener('click', () => goToStep(currentStep + 1));
+
+            // Botón de reiniciar lectura
+            const restartBtn = document.getElementById('restartBtn');
+            if (restartBtn) restartBtn.addEventListener('click', () => goToStep(0));
+
+            // Botón de WhatsApp y cierre del modal
+            const whatsappBtn = document.getElementById('whatsappBtn');
+            const closeModalBtn = document.getElementById('closeModalBtn');
+            if (whatsappBtn) whatsappBtn.addEventListener('click', handleWhatsAppAction);
+            if (closeModalBtn) closeModalBtn.addEventListener('click', closeModal);
+
+            // Botón del mensaje oculto conectado palabra por palabra
+            const revealSecretBtn = document.getElementById('revealSecretBtn');
+            if (revealSecretBtn) revealSecretBtn.addEventListener('click', toggleSecretMessage);
+
+            // Botón de audio
+            const audioToggleBtn = document.getElementById('audioToggleBtn');
+            if (audioToggleBtn) audioToggleBtn.addEventListener('click', toggleAmbientAudio);
+
+            // Tarjetas interactivas de recuerdos en el Paso 3
+            const memoryBtns = document.querySelectorAll('[data-memory-btn]');
+            memoryBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const text = btn.querySelector('.memory-text');
+                    const indicator = btn.querySelector('.memory-indicator');
+                    const isHidden = text.classList.contains('hidden');
+
+                    if (isHidden) {
+                        text.classList.remove('hidden');
+                        indicator.textContent = "Abierto";
+                        indicator.classList.remove('text-slate-400');
+                        indicator.classList.add('text-sky-300/90');
+                        btn.classList.add('border-sky-300/35', 'bg-slate-900/90');
+                    } else {
+                        text.classList.add('hidden');
+                        indicator.textContent = "Tocar";
+                        indicator.classList.remove('text-sky-300/90');
+                        indicator.classList.add('text-slate-400');
+                        btn.classList.remove('border-sky-300/35', 'bg-slate-900/90');
+                    }
+                });
+            });
+
+            // Navegación con flechas del teclado en computadora
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowRight' && currentStep > 0 && currentStep < totalSteps) {
+                    goToStep(currentStep + 1);
+                } else if (e.key === 'ArrowLeft' && currentStep > 0) {
+                    goToStep(currentStep - 1);
+                }
+            });
+
+            // Soporte de deslizamiento táctil (swipe) para celulares
+            const stage = document.getElementById('touchStage');
+            if (stage) {
+                stage.addEventListener('touchstart', (e) => {
+                    touchStartX = e.changedTouches[0].screenX;
+                }, { passive: true });
+
+                stage.addEventListener('touchend', (e) => {
+                    touchEndX = e.changedTouches[0].screenX;
+                    const diff = touchStartX - touchEndX;
+                    // Umbral mínimo de 50px para evitar activaciones accidentales
+                    if (Math.abs(diff) > 50 && currentStep > 0) {
+                        if (diff > 0 && currentStep < totalSteps) {
+                            goToStep(currentStep + 1);
+                        } else if (diff < 0) {
+                            goToStep(currentStep - 1);
+                        }
+                    }
+                }, { passive: true });
+            }
+        }
+
+        // Inicializar todo cuando cargue la ventana
+        window.onload = function () {
+            applyPersonalization();
+            bindEvents();
+            initAmbientCanvas();
+        };
+    </script>
+</body>
+</html>
